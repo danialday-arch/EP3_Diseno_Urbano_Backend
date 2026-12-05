@@ -47,6 +47,46 @@ public class UsuarioService {
         return usuarioRepository.save(usuario);
     }
 
+    public Usuario actualizar(Long id, UsuarioRequest datos) {
+        Usuario usuario = usuarioRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No existe el usuario."));
+        if (vacio(datos.nombre()) || vacio(datos.correo()) || datos.rol() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Complete nombre, correo y rol.");
+        }
+        String correo = datos.correo().trim().toLowerCase();
+        if (!correo.matches("\\S+@\\S+\\.\\S+")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El correo no es válido.");
+        }
+        usuarioRepository.findByCorreo(correo).ifPresent(existente -> {
+            if (!existente.getId().equals(id)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "El correo ya pertenece a otro usuario.");
+            }
+        });
+        usuario.setNombre(datos.nombre().trim());
+        usuario.setCorreo(correo);
+        usuario.setRol(datos.rol());
+        if (datos.clave() != null && !datos.clave().isBlank()) {
+            if (datos.clave().length() < 6) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La contraseña debe tener al menos 6 caracteres.");
+            }
+            usuario.setClave(passwordEncoder.encode(datos.clave()));
+        }
+        return usuarioRepository.save(usuario);
+    }
+
+    public void eliminar(Long id, String correoAdminActual) {
+        Usuario usuario = usuarioRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No existe el usuario."));
+        if (usuario.getCorreo().equalsIgnoreCase(correoAdminActual)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "No puede eliminar su propio usuario administrador.");
+        }
+        try {
+            usuarioRepository.deleteById(id);
+        } catch (Exception e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "No se puede eliminar el usuario porque tiene proyectos o pagos asociados.");
+        }
+    }
+
     private boolean vacio(String texto) {
         return texto == null || texto.isBlank();
     }

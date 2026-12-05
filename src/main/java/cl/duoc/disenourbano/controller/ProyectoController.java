@@ -4,8 +4,9 @@ import cl.duoc.disenourbano.dto.ProyectoRequest;
 import cl.duoc.disenourbano.model.Proyecto;
 import cl.duoc.disenourbano.service.ProyectoService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import java.util.List;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -19,9 +20,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 @RestController
-@RequestMapping("/api/v1/proyectos")
-@Tag(name = "Proyectos", description = "CRUD de los proyectos del estudio")
+@RequestMapping({"/api/v1/proyectos", "/api/v1/obras"})
+@Tag(name = "Proyectos", description = "Gestión del portafolio y proyectos de arquitectura y construcción")
 public class ProyectoController {
 
     private final ProyectoService proyectoService;
@@ -31,42 +34,60 @@ public class ProyectoController {
     }
 
     @GetMapping
-    @Operation(summary = "Lista todos los proyectos (público)")
-    public List<Proyecto> listar() {
-        return proyectoService.listar();
-    }
-
-    @GetMapping("/codigo/{codigo}")
-    @Operation(summary = "Busca un proyecto por su código (público)")
-    public Proyecto buscarPorCodigo(@PathVariable("codigo") String codigo) {
-        return proyectoService.buscarPorCodigo(codigo);
+    @Operation(summary = "Listar todos los proyectos (acceso público para el portafolio)")
+    public ResponseEntity<List<Proyecto>> listarTodos() {
+        return ResponseEntity.ok(proyectoService.listar());
     }
 
     @GetMapping("/mios")
-    @PreAuthorize("hasRole('CLIENTE')")
-    @Operation(summary = "Lista los proyectos del cliente que inició sesión")
-    public List<Proyecto> misProyectos(Authentication autenticacion) {
-        return proyectoService.listarDeCliente(autenticacion.getName());
+    @PreAuthorize("hasAnyRole('CLIENTE', 'ADMIN', 'ARQUITECTO', 'COORDINADOR', 'DISENADOR', 'INGENIERO')")
+    @SecurityRequirement(name = "bearerAuth")
+    @Operation(summary = "Listar proyectos del cliente autenticado")
+    public ResponseEntity<List<Proyecto>> listarMios(Authentication auth) {
+        return ResponseEntity.ok(proyectoService.listarDeCliente(auth.getName()));
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("isAuthenticated()")
+    @SecurityRequirement(name = "bearerAuth")
+    @Operation(summary = "Obtener detalle de un proyecto por ID")
+    public ResponseEntity<Proyecto> obtenerPorId(@PathVariable Long id) {
+        Proyecto proyecto = proyectoService.listar().stream()
+                .filter(p -> p.getId().equals(id))
+                .findFirst()
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "No existe el proyecto."));
+        return ResponseEntity.ok(proyecto);
+    }
+
+    @GetMapping("/codigo/{codigo}")
+    @Operation(summary = "Obtener detalle de un proyecto por código comercial")
+    public ResponseEntity<Proyecto> obtenerPorCodigo(@PathVariable String codigo) {
+        return ResponseEntity.ok(proyectoService.buscarPorCodigo(codigo));
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Crea un proyecto (solo administrador)")
-    public ResponseEntity<Proyecto> crear(@RequestBody ProyectoRequest datos) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(proyectoService.crear(datos));
+    @PreAuthorize("hasAnyRole('ADMIN', 'COORDINADOR')")
+    @SecurityRequirement(name = "bearerAuth")
+    @Operation(summary = "Crear un nuevo proyecto")
+    public ResponseEntity<Proyecto> crear(@Valid @RequestBody ProyectoRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(proyectoService.crear(request));
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Actualiza un proyecto (solo administrador)")
-    public Proyecto actualizar(@PathVariable("id") Long id, @RequestBody ProyectoRequest datos) {
-        return proyectoService.actualizar(id, datos);
+    @PreAuthorize("hasAnyRole('ADMIN', 'COORDINADOR')")
+    @SecurityRequirement(name = "bearerAuth")
+    @Operation(summary = "Actualizar un proyecto existente")
+    public ResponseEntity<Proyecto> actualizar(@PathVariable Long id,
+                                               @Valid @RequestBody ProyectoRequest request) {
+        return ResponseEntity.ok(proyectoService.actualizar(id, request));
     }
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Elimina un proyecto sin pagos (solo administrador)")
-    public ResponseEntity<Void> eliminar(@PathVariable("id") Long id) {
+    @SecurityRequirement(name = "bearerAuth")
+    @Operation(summary = "Eliminar un proyecto (solo ADMIN)")
+    public ResponseEntity<Void> eliminar(@PathVariable Long id) {
         proyectoService.eliminar(id);
         return ResponseEntity.noContent().build();
     }

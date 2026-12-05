@@ -5,8 +5,9 @@ import cl.duoc.disenourbano.dto.RevisionRequest;
 import cl.duoc.disenourbano.model.Entregable;
 import cl.duoc.disenourbano.service.EntregableService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import java.util.List;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -19,9 +20,13 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+import java.util.Map;
+
 @RestController
-@RequestMapping("/api/v1/entregables")
-@Tag(name = "Entregables", description = "Planos, renders y memorias de cálculo de cada proyecto")
+@RequestMapping({"/api/v1/entregables", "/api/v1/avances"})
+@SecurityRequirement(name = "bearerAuth")
+@Tag(name = "Entregables", description = "Flujo de entregables técnicos y aprobación/apelación del cliente")
 public class EntregableController {
 
     private final EntregableService entregableService;
@@ -31,30 +36,61 @@ public class EntregableController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'COORDINADOR')")
-    @Operation(summary = "Lista todos los entregables (administrador y coordinador)")
-    public List<Entregable> listar() {
-        return entregableService.listar();
+    @PreAuthorize("hasAnyRole('ADMIN', 'COORDINADOR', 'ARQUITECTO', 'INGENIERO', 'DISENADOR')")
+    @Operation(summary = "Listar todos los entregables")
+    public ResponseEntity<List<Entregable>> listarTodos() {
+        return ResponseEntity.ok(entregableService.listar());
     }
 
     @GetMapping("/mios")
     @PreAuthorize("hasRole('CLIENTE')")
-    @Operation(summary = "Lista los entregables de los proyectos del cliente")
-    public List<Entregable> misEntregables(Authentication autenticacion) {
-        return entregableService.listarDeCliente(autenticacion.getName());
+    @Operation(summary = "Listar entregables de los proyectos del cliente autenticado")
+    public ResponseEntity<List<Entregable>> listarMios(Authentication auth) {
+        return ResponseEntity.ok(entregableService.listarDeCliente(auth.getName()));
+    }
+
+    @GetMapping("/proyecto/{proyectoId}")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Listar entregables de un proyecto específico")
+    public ResponseEntity<List<Entregable>> listarPorProyecto(@PathVariable Long proyectoId) {
+        List<Entregable> filtrados = entregableService.listar().stream()
+                .filter(e -> e.getProyecto() != null && e.getProyecto().getId().equals(proyectoId))
+                .toList();
+        return ResponseEntity.ok(filtrados);
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ARQUITECTO', 'DISENADOR', 'INGENIERO')")
-    @Operation(summary = "Sube un entregable; el tipo depende del rol (plano, render o memoria)")
-    public ResponseEntity<Entregable> crear(@RequestBody EntregableRequest datos, Authentication autenticacion) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(entregableService.crear(datos, autenticacion.getName()));
+    @PreAuthorize("hasAnyRole('ADMIN', 'COORDINADOR', 'ARQUITECTO', 'INGENIERO', 'DISENADOR')")
+    @Operation(summary = "Subir nuevo entregable técnico")
+    public ResponseEntity<Entregable> crear(@Valid @RequestBody EntregableRequest request,
+                                            Authentication auth) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(entregableService.crear(request, auth.getName()));
     }
 
-    @PutMapping("/{id}/revision")
-    @PreAuthorize("hasRole('CLIENTE')")
-    @Operation(summary = "El cliente aprueba o apela un entregable de su proyecto")
-    public Entregable revisar(@PathVariable("id") Long id, @RequestBody RevisionRequest datos, Authentication autenticacion) {
-        return entregableService.revisar(id, datos, autenticacion.getName());
+    @PutMapping("/{id}/revisar")
+    @PreAuthorize("hasAnyRole('CLIENTE', 'ADMIN', 'COORDINADOR')")
+    @Operation(summary = "Aprobar o apelar un entregable pendiente")
+    public ResponseEntity<Entregable> revisar(@PathVariable Long id,
+                                              @Valid @RequestBody RevisionRequest request,
+                                              Authentication auth) {
+        return ResponseEntity.ok(entregableService.revisar(id, request, auth.getName()));
+    }
+
+    @PutMapping("/{id}/aprobar")
+    @PreAuthorize("hasAnyRole('CLIENTE', 'ADMIN', 'COORDINADOR')")
+    @Operation(summary = "Aprobar un entregable pendiente")
+    public ResponseEntity<Entregable> aprobar(@PathVariable Long id, Authentication auth) {
+        return ResponseEntity.ok(entregableService.revisar(id, new RevisionRequest(true, null), auth.getName()));
+    }
+
+    @PutMapping("/{id}/apelar")
+    @PreAuthorize("hasAnyRole('CLIENTE', 'ADMIN', 'COORDINADOR')")
+    @Operation(summary = "Apelar/observar un entregable con comentario")
+    public ResponseEntity<Entregable> apelar(@PathVariable Long id,
+                                             @RequestBody Map<String, String> body,
+                                             Authentication auth) {
+        String obs = body.getOrDefault("observacion", body.getOrDefault("comentario", "Observación del cliente"));
+        return ResponseEntity.ok(entregableService.revisar(id, new RevisionRequest(false, obs), auth.getName()));
     }
 }

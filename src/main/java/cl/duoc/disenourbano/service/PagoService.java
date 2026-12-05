@@ -57,9 +57,20 @@ public class PagoService {
         pago.setCalle(datos.calle().trim());
         pago.setComuna(datos.comuna().trim());
         pago.setMonto(proyecto.getEstimatedCost() * PORCENTAJE_ADELANTO / 100);
+        pago.setEstado("PAGADO");
         pago.setFecha(LocalDateTime.now());
         pago.setProyecto(proyecto);
         pago.setCliente(cliente);
+        return pagoRepository.save(pago);
+    }
+
+    public Pago reembolsar(Long id) {
+        Pago pago = pagoRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No existe el pago."));
+        if ("REEMBOLSADO".equals(pago.getEstado())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Este pago ya fue reembolsado.");
+        }
+        pago.setEstado("REEMBOLSADO");
         return pagoRepository.save(pago);
     }
 

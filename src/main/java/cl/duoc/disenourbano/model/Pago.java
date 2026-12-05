@@ -33,6 +33,9 @@ public class Pago {
     @Column(nullable = false)
     private Long monto;
 
+    @Column(nullable = false)
+    private String estado = "PAGADO";
+
     private LocalDateTime fecha;
 
     @ManyToOne(optional = false)
@@ -92,6 +95,14 @@ public class Pago {
 
     public void setMonto(Long monto) {
         this.monto = monto;
+    }
+
+    public String getEstado() {
+        return estado;
+    }
+
+    public void setEstado(String estado) {
+        this.estado = estado;
     }
 
     public LocalDateTime getFecha() {
