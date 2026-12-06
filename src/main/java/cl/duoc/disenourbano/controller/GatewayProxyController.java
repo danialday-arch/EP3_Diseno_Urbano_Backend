@@ -1,4 +1,4 @@
-﻿package cl.duoc.disenourbano.controller;
+package cl.duoc.disenourbano.controller;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.context.annotation.Profile;
@@ -16,14 +16,14 @@ public class GatewayProxyController {
     private final RestTemplate restTemplate = new RestTemplate();
 
     private String resolverDestino(String uri) {
-        if (uri.startsWith("/api/auth")) return "http://localhost:8081";
-        if (uri.startsWith("/api/usuarios")) return "http://localhost:8082";
+        if (uri.startsWith("/api/auth") || uri.startsWith("/api/v1/auth")) return "http://localhost:8081";
+        if (uri.startsWith("/api/usuarios") || uri.startsWith("/api/v1/usuarios")) return "http://localhost:8082";
         if (uri.startsWith("/api/proyectos") || uri.startsWith("/api/v1/proyectos") || uri.startsWith("/api/obras")) return "http://localhost:8083";
         if (uri.startsWith("/api/entregables") || uri.startsWith("/api/v1/entregables") || uri.startsWith("/api/avances")) return "http://localhost:8084";
-        if (uri.startsWith("/api/pagos") || uri.startsWith("/api/ventas") || uri.startsWith("/api/adelantos")) return "http://localhost:8085";
-        if (uri.startsWith("/api/contabilidad")) return "http://localhost:8086";
-        if (uri.startsWith("/api/auditoria")) return "http://localhost:8087";
-        if (uri.startsWith("/api/notificaciones")) return "http://localhost:8088";
+        if (uri.startsWith("/api/pagos") || uri.startsWith("/api/v1/pagos") || uri.startsWith("/api/ventas") || uri.startsWith("/api/v1/ventas") || uri.startsWith("/api/adelantos")) return "http://localhost:8085";
+        if (uri.startsWith("/api/contabilidad") || uri.startsWith("/api/v1/contabilidad")) return "http://localhost:8086";
+        if (uri.startsWith("/api/auditoria") || uri.startsWith("/api/v1/auditoria")) return "http://localhost:8087";
+        if (uri.startsWith("/api/notificaciones") || uri.startsWith("/api/v1/notificaciones")) return "http://localhost:8088";
         return null;
     }
 

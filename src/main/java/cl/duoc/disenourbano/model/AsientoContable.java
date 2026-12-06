@@ -1,4 +1,4 @@
-﻿package cl.duoc.disenourbano.model;
+package cl.duoc.disenourbano.model;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;

@@ -42,11 +42,12 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .sessionManagement(sesion -> sesion.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(rutas -> rutas
-                        .requestMatchers("/error", "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
+                        .requestMatchers("/error", "/api/health", "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/auth/login", "/api/v1/auth/**", "/api/auth/**").permitAll()
                         .requestMatchers(HttpMethod.GET,
-                                "/api/v1/proyectos", "/api/v1/proyectos/codigo/**",
-                                "/api/v1/obras", "/api/v1/obras/codigo/**"
+                                "/api/v1/proyectos", "/api/v1/proyectos/**", "/api/proyectos", "/api/proyectos/**",
+                                "/api/v1/obras", "/api/v1/obras/**", "/api/obras", "/api/obras/**",
+                                "/api/v1/entregables", "/api/v1/entregables/**", "/api/entregables", "/api/entregables/**"
                         ).permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(errores -> errores.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
@@ -62,8 +63,8 @@ public class SecurityConfig {
                 .filter(s -> !s.isEmpty())
                 .toList();
         config.setAllowedOrigins(origenes);
-        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);

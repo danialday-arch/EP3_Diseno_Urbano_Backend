@@ -1,4 +1,4 @@
-﻿package cl.duoc.disenourbano.controller;
+package cl.duoc.disenourbano.controller;
 
 import cl.duoc.disenourbano.model.Notificacion;
 import cl.duoc.disenourbano.repository.NotificacionRepository;
