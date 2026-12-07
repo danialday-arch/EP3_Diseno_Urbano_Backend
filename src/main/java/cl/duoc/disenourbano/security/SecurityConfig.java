@@ -31,6 +31,9 @@ public class SecurityConfig {
     @Value("${app.cors.origenes}")
     private String origenesPermitidos;
 
+    @Value("${app.gateway:false}")
+    private boolean esGateway;
+
     public SecurityConfig(JwtService jwtService) {
         this.jwtService = jwtService;
     }
@@ -41,15 +44,16 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .sessionManagement(sesion -> sesion.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(rutas -> rutas
-                        .requestMatchers("/error", "/api/health", "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/auth/login", "/api/v1/auth/**", "/api/auth/**").permitAll()
-                        .requestMatchers(HttpMethod.GET,
-                                "/api/v1/proyectos", "/api/v1/proyectos/**", "/api/proyectos", "/api/proyectos/**",
-                                "/api/v1/obras", "/api/v1/obras/**", "/api/obras", "/api/obras/**",
-                                "/api/v1/entregables", "/api/v1/entregables/**", "/api/entregables", "/api/entregables/**"
-                        ).permitAll()
-                        .anyRequest().authenticated())
+                .authorizeHttpRequests(rutas -> {
+                    if (esGateway) {
+                        rutas.anyRequest().permitAll();
+                    } else {
+                        rutas.requestMatchers("/error", "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                                .requestMatchers(HttpMethod.POST, "/api/v1/auth/**").permitAll()
+                                .requestMatchers(HttpMethod.GET, "/api/v1/proyectos", "/api/v1/proyectos/**").permitAll()
+                                .anyRequest().authenticated();
+                    }
+                })
                 .exceptionHandling(errores -> errores.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .addFilterBefore(new JwtFilter(jwtService), UsernamePasswordAuthenticationFilter.class);
         return http.build();

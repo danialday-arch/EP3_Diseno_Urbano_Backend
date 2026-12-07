@@ -6,61 +6,82 @@ import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestTemplate;
-import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 @RestController
 @Profile("gateway")
-@CrossOrigin(origins = "*")
 public class GatewayProxyController {
+
+    private static final Map<String, String> SINONIMOS = new LinkedHashMap<>();
+
+    static {
+        SINONIMOS.put("/api/v1/acceso", "http://localhost:8081/api/v1/auth");
+        SINONIMOS.put("/api/v1/cuentas", "http://localhost:8082/api/v1/usuarios");
+        SINONIMOS.put("/api/v1/obras", "http://localhost:8083/api/v1/proyectos");
+        SINONIMOS.put("/api/v1/avances", "http://localhost:8084/api/v1/entregables");
+        SINONIMOS.put("/api/v1/adelantos", "http://localhost:8085/api/v1/pagos");
+        SINONIMOS.put("/api/v1/libro", "http://localhost:8086/api/contabilidad");
+        SINONIMOS.put("/api/v1/bitacora", "http://localhost:8087/api/auditoria");
+        SINONIMOS.put("/api/v1/avisos", "http://localhost:8088/api/notificaciones");
+    }
 
     private final RestTemplate restTemplate = new RestTemplate();
 
-    private String resolverDestino(String uri) {
-        if (uri.startsWith("/api/auth") || uri.startsWith("/api/v1/auth")) return "http://localhost:8081";
-        if (uri.startsWith("/api/usuarios") || uri.startsWith("/api/v1/usuarios")) return "http://localhost:8082";
-        if (uri.startsWith("/api/proyectos") || uri.startsWith("/api/v1/proyectos") || uri.startsWith("/api/obras")) return "http://localhost:8083";
-        if (uri.startsWith("/api/entregables") || uri.startsWith("/api/v1/entregables") || uri.startsWith("/api/avances")) return "http://localhost:8084";
-        if (uri.startsWith("/api/pagos") || uri.startsWith("/api/v1/pagos") || uri.startsWith("/api/ventas") || uri.startsWith("/api/v1/ventas") || uri.startsWith("/api/adelantos")) return "http://localhost:8085";
-        if (uri.startsWith("/api/contabilidad") || uri.startsWith("/api/v1/contabilidad")) return "http://localhost:8086";
-        if (uri.startsWith("/api/auditoria") || uri.startsWith("/api/v1/auditoria")) return "http://localhost:8087";
-        if (uri.startsWith("/api/notificaciones") || uri.startsWith("/api/v1/notificaciones")) return "http://localhost:8088";
+    String destino(String uri) {
+        for (Map.Entry<String, String> ruta : SINONIMOS.entrySet()) {
+            String sinonimo = ruta.getKey();
+            if (uri.equals(sinonimo) || uri.startsWith(sinonimo + "/")) {
+                return ruta.getValue() + uri.substring(sinonimo.length());
+            }
+        }
         return null;
     }
 
     @RequestMapping("/api/**")
     public ResponseEntity<byte[]> proxy(HttpServletRequest request, @RequestBody(required = false) byte[] body) {
         String uri = request.getRequestURI();
-        String baseUrl = resolverDestino(uri);
-        if (baseUrl == null) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(("Ruta no enrutada en Gateway: " + uri).getBytes());
+        String destino = destino(uri);
+        if (destino == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(("Ruta no publicada en el Gateway: " + uri).getBytes());
         }
         String query = request.getQueryString();
-        String targetUrl = baseUrl + uri + (query != null ? "?" + query : "");
+        String url = destino + (query != null ? "?" + query : "");
 
         HttpHeaders headers = new HttpHeaders();
-        Collections.list(request.getHeaderNames()).forEach(h -> {
-            if (!h.equalsIgnoreCase("host") && !h.equalsIgnoreCase("content-length")) {
-                headers.addAll(h, Collections.list(request.getHeaders(h)));
-            }
-        });
+        if (request.getHeader(HttpHeaders.AUTHORIZATION) != null) {
+            headers.set(HttpHeaders.AUTHORIZATION, request.getHeader(HttpHeaders.AUTHORIZATION));
+        }
+        if (request.getContentType() != null) {
+            headers.set(HttpHeaders.CONTENT_TYPE, request.getContentType());
+        }
 
         try {
-            HttpEntity<byte[]> entity = new HttpEntity<>(body, headers);
-            return restTemplate.exchange(targetUrl, HttpMethod.valueOf(request.getMethod()), entity, byte[].class);
+            ResponseEntity<byte[]> respuesta = restTemplate.exchange(url, HttpMethod.valueOf(request.getMethod()), new HttpEntity<>(body, headers), byte[].class);
+            return responder(respuesta.getStatusCode(), respuesta.getHeaders().getContentType(), respuesta.getBody());
         } catch (HttpStatusCodeException ex) {
-            return ResponseEntity.status(ex.getStatusCode()).headers(ex.getResponseHeaders()).body(ex.getResponseBodyAsByteArray());
+            MediaType tipo = ex.getResponseHeaders() != null ? ex.getResponseHeaders().getContentType() : null;
+            return responder(ex.getStatusCode(), tipo, ex.getResponseBodyAsByteArray());
         } catch (Exception ex) {
-            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(("Microservicio destino caido (" + baseUrl + "): " + ex.getMessage()).getBytes());
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(("Microservicio no disponible: " + destino).getBytes());
         }
     }
 
+    private ResponseEntity<byte[]> responder(HttpStatusCode estado, MediaType tipo, byte[] cuerpo) {
+        ResponseEntity.BodyBuilder respuesta = ResponseEntity.status(estado);
+        if (tipo != null) {
+            respuesta.contentType(tipo);
+        }
+        return respuesta.body(cuerpo);
+    }
+
     @GetMapping("/api/health")
-    public ResponseEntity<java.util.Map<String, String>> health() {
-        java.util.Map<String, Integer> servicios = java.util.Map.of(
+    public ResponseEntity<Map<String, String>> health() {
+        Map<String, Integer> servicios = Map.of(
                 "auth", 8081, "usuarios", 8082, "proyectos", 8083, "entregables", 8084,
                 "ventas", 8085, "contabilidad", 8086, "auditoria", 8087, "notificaciones", 8088
         );
-        java.util.Map<String, String> estado = new java.util.LinkedHashMap<>();
+        Map<String, String> estado = new LinkedHashMap<>();
         servicios.forEach((nombre, puerto) -> {
             try (java.net.Socket socket = new java.net.Socket()) {
                 socket.connect(new java.net.InetSocketAddress("localhost", puerto), 200);
