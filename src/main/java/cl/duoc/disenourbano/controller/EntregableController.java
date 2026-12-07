@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -23,8 +24,9 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.Map;
 
+@Profile({"entregables", "default"})
 @RestController
-@RequestMapping({"/api/v1/entregables", "/api/v1/avances"})
+@RequestMapping("/api/v1/entregables")
 @SecurityRequirement(name = "bearerAuth")
 @Tag(name = "Entregables", description = "Flujo de entregables técnicos y aprobación/apelación del cliente")
 public class EntregableController {

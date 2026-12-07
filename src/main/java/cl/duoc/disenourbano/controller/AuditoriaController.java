@@ -2,9 +2,11 @@ package cl.duoc.disenourbano.controller;
 
 import cl.duoc.disenourbano.model.RegistroAuditoria;
 import cl.duoc.disenourbano.repository.RegistroAuditoriaRepository;
+import org.springframework.context.annotation.Profile;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
+@Profile({"auditoria", "default"})
 @RestController
 @RequestMapping("/api/auditoria")
 @CrossOrigin(origins = "*")
