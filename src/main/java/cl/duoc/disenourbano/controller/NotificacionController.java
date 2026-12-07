@@ -2,9 +2,11 @@ package cl.duoc.disenourbano.controller;
 
 import cl.duoc.disenourbano.model.Notificacion;
 import cl.duoc.disenourbano.repository.NotificacionRepository;
+import org.springframework.context.annotation.Profile;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
+@Profile({"notificaciones", "default"})
 @RestController
 @RequestMapping("/api/notificaciones")
 @CrossOrigin(origins = "*")

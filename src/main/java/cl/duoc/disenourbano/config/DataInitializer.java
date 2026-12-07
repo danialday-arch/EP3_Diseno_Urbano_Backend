@@ -11,9 +11,11 @@ import cl.duoc.disenourbano.repository.ProyectoRepository;
 import cl.duoc.disenourbano.repository.UsuarioRepository;
 import java.time.LocalDate;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
+@Profile({"usuarios", "default"})
 @Component
 public class DataInitializer implements CommandLineRunner {
 

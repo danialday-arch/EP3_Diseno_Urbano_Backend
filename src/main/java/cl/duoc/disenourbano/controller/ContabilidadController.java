@@ -2,9 +2,11 @@ package cl.duoc.disenourbano.controller;
 
 import cl.duoc.disenourbano.model.AsientoContable;
 import cl.duoc.disenourbano.repository.AsientoContableRepository;
+import org.springframework.context.annotation.Profile;
 import org.springframework.web.bind.annotation.*;
 import java.util.*;
 
+@Profile({"contabilidad", "default"})
 @RestController
 @RequestMapping("/api/contabilidad")
 @CrossOrigin(origins = "*")

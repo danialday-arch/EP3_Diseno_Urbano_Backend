@@ -183,9 +183,19 @@ class ControllersTest {
         MockHttpServletRequest reqDesconocida = new MockHttpServletRequest("GET", "/api/desconocido");
         assertEquals(HttpStatus.NOT_FOUND, gateway.proxy(reqDesconocida, null).getStatusCode());
 
-        MockHttpServletRequest reqCaida = new MockHttpServletRequest("GET", "/api/v1/proyectos");
+        MockHttpServletRequest reqNombreReal = new MockHttpServletRequest("GET", "/api/v1/proyectos");
+        assertEquals(HttpStatus.NOT_FOUND, gateway.proxy(reqNombreReal, null).getStatusCode());
+
+        MockHttpServletRequest reqCaida = new MockHttpServletRequest("GET", "/api/v1/obras");
         reqCaida.addHeader("Authorization", "Bearer tok");
         assertEquals(HttpStatus.BAD_GATEWAY, gateway.proxy(reqCaida, null).getStatusCode());
+
+        assertEquals("http://localhost:8083/api/v1/proyectos/5", gateway.destino("/api/v1/obras/5"));
+        assertEquals("http://localhost:8084/api/v1/entregables/mios", gateway.destino("/api/v1/avances/mios"));
+        assertEquals("http://localhost:8085/api/v1/pagos/3/reembolsar", gateway.destino("/api/v1/adelantos/3/reembolsar"));
+        assertEquals("http://localhost:8081/api/v1/auth/login", gateway.destino("/api/v1/acceso/login"));
+        assertEquals("http://localhost:8082/api/v1/usuarios", gateway.destino("/api/v1/cuentas"));
+        assertNull(gateway.destino("/api/v1/obrasx"));
 
         assertEquals(8, gateway.health().getBody().size());
     }
